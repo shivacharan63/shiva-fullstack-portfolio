@@ -1,9 +1,19 @@
+
 const express = require("express");
 const router = express.Router();
-
 const Contact = require("../models/Contact");
+const nodemailer = require("nodemailer");
 
-// Save contact message
+// Gmail email configuration
+const transporter = nodemailer.createTransport({
+    service: "gmail",
+    auth: {
+        user: process.env.EMAIL_USER,
+        pass: process.env.EMAIL_PASS
+    }
+});
+
+// Contact form route
 router.post("/", async (req, res) => {
     try {
         const { name, email, message } = req.body;
@@ -14,6 +24,7 @@ router.post("/", async (req, res) => {
             });
         }
 
+        // Save message in MongoDB
         const newContact = new Contact({
             name,
             email,
@@ -21,6 +32,29 @@ router.post("/", async (req, res) => {
         });
 
         await newContact.save();
+
+        // Send email notification
+        try {
+            await transporter.sendMail({
+                from: process.env.EMAIL_USER,
+                to: process.env.EMAIL_USER,
+                replyTo: email,
+                subject: "New Portfolio Contact Message",
+                text: `
+New message received from your portfolio!
+
+Name: ${name}
+Email: ${email}
+
+Message:
+${message}
+                `
+            });
+
+            console.log("Email notification sent successfully!");
+        } catch (emailError) {
+            console.error("Email sending failed:", emailError.message);
+        }
 
         res.status(201).json({
             message: "Message saved successfully!"
