@@ -2,16 +2,6 @@
 const express = require("express");
 const router = express.Router();
 const Contact = require("../models/Contact");
-const nodemailer = require("nodemailer");
-
-// Gmail email configuration
-const transporter = nodemailer.createTransport({
-    service: "gmail",
-    auth: {
-        user: process.env.EMAIL_USER,
-        pass: process.env.EMAIL_PASS
-    }
-});
 
 // Contact form route
 router.post("/", async (req, res) => {
@@ -33,13 +23,29 @@ router.post("/", async (req, res) => {
 
         await newContact.save();
 
-        // Send email notification without blocking response
-        transporter.sendMail({
-            from: process.env.EMAIL_USER,
-            to: process.env.EMAIL_USER,
-            replyTo: email,
-            subject: "New Portfolio Contact Message",
-            text: `
+        // Send email using Brevo API
+        fetch("https://api.brevo.com/v3/smtp/email", {
+            method: "POST",
+            headers: {
+                "accept": "application/json",
+                "api-key": process.env.BREVO_API_KEY,
+                "content-type": "application/json"
+            },
+            body: JSON.stringify({
+                sender: {
+                    name: "Shiva Charan Portfolio",
+                    email: "bshivacharan63@gmail.com"
+                },
+                to: [
+                    {
+                        email: "bshivacharan63@gmail.com"
+                    }
+                ],
+                replyTo: {
+                    email: email
+                },
+                subject: "New Portfolio Contact Message",
+                textContent: `
 New message received from your portfolio!
 
 Name: ${name}
@@ -47,14 +53,18 @@ Email: ${email}
 
 Message:
 ${message}
-            `
-        }).then(() => {
-            console.log("Email notification sent successfully!");
-        }).catch((emailError) => {
-            console.error("Email sending failed:", emailError.message);
+                `
+            })
+        }).then(async (response) => {
+            if (!response.ok) {
+                throw new Error(await response.text());
+            }
+
+            console.log("Brevo email sent successfully!");
+        }).catch((error) => {
+            console.error("Brevo email failed:", error.message);
         });
 
-        // Send success response immediately
         res.status(201).json({
             message: "Message saved successfully!"
         });
