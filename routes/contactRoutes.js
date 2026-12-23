@@ -33,14 +33,13 @@ router.post("/", async (req, res) => {
 
         await newContact.save();
 
-        // Send email notification
-        try {
-            await transporter.sendMail({
-                from: process.env.EMAIL_USER,
-                to: process.env.EMAIL_USER,
-                replyTo: email,
-                subject: "New Portfolio Contact Message",
-                text: `
+        // Send email notification without blocking response
+        transporter.sendMail({
+            from: process.env.EMAIL_USER,
+            to: process.env.EMAIL_USER,
+            replyTo: email,
+            subject: "New Portfolio Contact Message",
+            text: `
 New message received from your portfolio!
 
 Name: ${name}
@@ -48,14 +47,14 @@ Email: ${email}
 
 Message:
 ${message}
-                `
-            });
-
+            `
+        }).then(() => {
             console.log("Email notification sent successfully!");
-        } catch (emailError) {
+        }).catch((emailError) => {
             console.error("Email sending failed:", emailError.message);
-        }
+        });
 
+        // Send success response immediately
         res.status(201).json({
             message: "Message saved successfully!"
         });
